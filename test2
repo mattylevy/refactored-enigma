@@ -1,0 +1,97 @@
+[
+    {
+        "id": "cbf9b8f1a4c7a001",
+        "type": "inject",
+        "z": "flow1",
+        "name": "CSV Example",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "datetime,temp_c,pressure_bar,humidity_pct,flow_rate_lpm,ph,conductivity_ms_cm,level_pct,rpm\n2025-10-07 08:00:00,78.3,2.45,62.1,145.7,6.8,3.21,87.4,1250\n2025-10-07 08:00:15,78.5,2.47,62.3,146.2,6.8,3.22,87.3,1255\n2025-10-07 08:00:30,78.4,2.46,62.2,145.9,6.9,3.21,87.2,1252\n2025-10-07 08:00:45,78.6,2.48,62.4,146.5,6.8,3.23,87.1,1258\n2025-10-07 08:01:00,78.7,2.49,62.5,146.8,6.9,3.24,87.0,1260",
+        "payloadType": "str",
+        "x": 170,
+        "y": 160,
+        "wires": [
+            [
+                "6d3f8b3f2b9a1e01"
+            ]
+        ]
+    },
+    {
+        "id": "6d3f8b3f2b9a1e01",
+        "type": "csv",
+        "z": "flow1",
+        "name": "Parse CSV",
+        "sep": ",",
+        "hdrin": true,
+        "hdrout": "none",
+        "multi": "mult",
+        "ret": "\\n",
+        "temp": "",
+        "skip": "0",
+        "strings": true,
+        "include_empty_strings": "",
+        "include_null_values": "",
+        "x": 370,
+        "y": 160,
+        "wires": [
+            [
+                "f2a8c1a7b2f1d902"
+            ]
+        ]
+    },
+    {
+        "id": "f2a8c1a7b2f1d902",
+        "type": "function",
+        "z": "flow1",
+        "name": "Format for InfluxDB (Dynamic Fields)",
+        "func": "// msg.payload is an array of objects from CSV parser\nlet points = msg.payload.map(row => {\n    let fields = {};\n    for (let key in row) {\n        if (key !== 'datetime') {\n            let val = parseFloat(row[key]);\n            fields[key] = isNaN(val) ? row[key] : val;\n        }\n    }\n    return {\n        measurement: \"process_data\", // Change to your measurement name\n        tags: {\n            site: \"CHMZ\",\n            area: \"2032\",\n            process_cell: \"MFIB\"\n        },\n        fields: fields,\n        timestamp: new Date(row.datetime).getTime() * 1000000 // ns\n    }\n});\nmsg.payload = points;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 630,
+        "y": 160,
+        "wires": [
+            [
+                "f4b8e2c9a7d3b001"
+            ]
+        ]
+    },
+    {
+        "id": "f4b8e2c9a7d3b001",
+        "type": "influxdb batch",
+        "z": "flow1",
+        "influxdb": "e7f8a1a2b3c4d5e6",
+        "precision": "",
+        "retentionPolicy": "",
+        "name": "Write to InfluxDB",
+        "database": "mydb",
+        "precisionV18FluxV20": "ns",
+        "retentionPolicyV18Flux": "",
+        "org": "my-org",
+        "bucket": "my-bucket",
+        "x": 870,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "e7f8a1a2b3c4d5e6",
+        "type": "influxdb",
+        "hostname": "localhost",
+        "port": "8086",
+        "protocol": "http",
+        "database": "mydb",
+        "name": "InfluxDB2 Connection",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "2.0",
+        "url": "http://localhost:8086",
+        "timeout": "5000",
+        "rejectUnauthorized": true
+    }
+]
