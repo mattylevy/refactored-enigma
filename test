@@ -1,0 +1,76 @@
+[
+    {
+        "id": "csv_input",
+        "type": "inject",
+        "name": "Trigger",
+        "props": [{"p": "payload"}],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 110,
+        "y": 100,
+        "wires": [["read_file"]]
+    },
+    {
+        "id": "read_file",
+        "type": "file in",
+        "name": "Read CSV",
+        "filename": "/path/to/your/file.csv",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "x": 280,
+        "y": 100,
+        "wires": [["csv_parse"]]
+    },
+    {
+        "id": "csv_parse",
+        "type": "csv",
+        "name": "Parse CSV",
+        "sep": ",",
+        "hdrin": false,
+        "hdrout": "none",
+        "multi": "one",
+        "ret": "\\n",
+        "temp": "",
+        "skip": "0",
+        "strings": true,
+        "x": 450,
+        "y": 100,
+        "wires": [["get_last"]]
+    },
+    {
+        "id": "get_last",
+        "type": "function",
+        "name": "Get Last Row with Headers",
+        "func": "// msg.payload is array of arrays\nconst rows = msg.payload;\n\nif (!rows || rows.length < 2) {\n    node.warn(\"CSV has no data rows\");\n    return null;\n}\n\nconst headers = rows[0];\nconst lastRow = rows[rows.length - 1];\n\n// Create object with headers as keys\nconst dataObj = {};\nheaders.forEach((header, index) => {\n    dataObj[header] = lastRow[index];\n});\n\nmsg.payload = dataObj;\nreturn msg;",
+        "outputs": 1,
+        "x": 640,
+        "y": 100,
+        "wires": [["format_influx"]]
+    },
+    {
+        "id": "format_influx",
+        "type": "function",
+        "name": "Format for InfluxDB",
+        "func": "const data = msg.payload;\n\n// Extract numeric fields (adjust based on your columns)\nconst fields = {};\nconst tags = {};\n\nfor (const [key, value] of Object.entries(data)) {\n    const numValue = parseFloat(value);\n    \n    // If numeric, add to fields; otherwise add to tags\n    if (!isNaN(numValue)) {\n        fields[key] = numValue;\n    } else {\n        tags[key] = value;\n    }\n}\n\nmsg.payload = {\n    measurement: \"csv_data\",\n    fields: fields,\n    tags: tags,\n    timestamp: new Date().getTime() * 1000000\n};\n\nreturn msg;",
+        "outputs": 1,
+        "x": 860,
+        "y": 100,
+        "wires": [["influx_out"]]
+    },
+    {
+        "id": "influx_out",
+        "type": "influxdb out",
+        "name": "Write to InfluxDB 2",
+        "influxdb": "influx_config",
+        "precision": "ns",
+        "retentionPolicy": "",
+        "x": 1070,
+        "y": 100,
+        "wires": []
+    }
+]
