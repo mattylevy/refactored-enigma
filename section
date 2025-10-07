@@ -1,0 +1,30 @@
+// Extract headers and data
+const headers = msg.headers; // {col1: "temperature", col2: "humidity", ...}
+const data = msg.lastRow;    // {col1: 25.3, col2: 65.2, ...}
+
+// Build fields object by mapping column keys to header names
+let fields = {};
+
+for (let key in headers) {
+    if (data.hasOwnProperty(key)) {
+        const fieldName = headers[key];
+        const fieldValue = data[key];
+        
+        // Only add if value exists and is not empty
+        if (fieldValue !== null && fieldValue !== undefined && fieldValue !== "") {
+            fields[fieldName] = fieldValue;
+        }
+    }
+}
+
+// Build InfluxDB payload
+msg.payload = {
+    measurement: "sensor_data", // Change to your measurement name
+    fields: fields,
+    tags: {
+        source: "google_sheets" // Optional: add tags
+    },
+    timestamp: new Date().getTime() * 1000000 // nanoseconds
+};
+
+return msg;
