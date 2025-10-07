@@ -1,0 +1,114 @@
+[
+    {
+        "id": "inject15s",
+        "type": "inject",
+        "z": "flow1",
+        "name": "Trigger every 15s",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "15",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 160,
+        "wires": [
+            [
+                "filein_csv"
+            ]
+        ]
+    },
+    {
+        "id": "filein_csv",
+        "type": "file in",
+        "z": "flow1",
+        "name": "Read CSV File",
+        "filename": "/path/to/your/data.csv",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "x": 370,
+        "y": 160,
+        "wires": [
+            [
+                "csv_parse"
+            ]
+        ]
+    },
+    {
+        "id": "csv_parse",
+        "type": "csv",
+        "z": "flow1",
+        "name": "Parse CSV",
+        "sep": ",",
+        "hdrin": true,
+        "hdrout": "none",
+        "multi": "mult",
+        "ret": "\\n",
+        "temp": "",
+        "skip": "0",
+        "strings": true,
+        "include_empty_strings": "",
+        "include_null_values": "",
+        "x": 560,
+        "y": 160,
+        "wires": [
+            [
+                "latest_row"
+            ]
+        ]
+    },
+    {
+        "id": "latest_row",
+        "type": "function",
+        "z": "flow1",
+        "name": "Extract Latest Row & Format for Influx",
+        "func": "// Get the last row from the parsed CSV array\nlet last = msg.payload[msg.payload.length - 1];\n\n// Build fields dynamically excluding Date and Time\nlet fields = {};\nfor (let key in last) {\n    if (key !== 'Date and Time') {\n        let val = parseFloat(last[key]);\n        fields[key] = isNaN(val) ? last[key] : val;\n    }\n}\n\n// Create InfluxDB point\nmsg.payload = [{\n    measurement: \"process_data\", // change to your measurement name\n    tags: {\n        site: \"CHMZ\",\n        area: \"2032\",\n        process_cell: \"MFIB\"\n    },\n    fields: fields,\n    timestamp: new Date(last[\"Date and Time\"]).getTime() * 1000000 // ns\n}];\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 800,
+        "y": 160,
+        "wires": [
+            [
+                "influx_write"
+            ]
+        ]
+    },
+    {
+        "id": "influx_write",
+        "type": "influxdb batch",
+        "z": "flow1",
+        "influxdb": "influx2_conn",
+        "precision": "",
+        "retentionPolicy": "",
+        "name": "Write Latest Row to InfluxDB",
+        "database": "mydb",
+        "precisionV18FluxV20": "ns",
+        "retentionPolicyV18Flux": "",
+        "org": "my-org",
+        "bucket": "my-bucket",
+        "x": 1070,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "influx2_conn",
+        "type": "influxdb",
+        "hostname": "localhost",
+        "port": "8086",
+        "protocol": "http",
+        "database": "mydb",
+        "name": "InfluxDB2 Connection",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "2.0",
+        "url": "http://localhost:8086",
+        "timeout": "5000",
+        "rejectUnauthorized": true
+    }
+]
